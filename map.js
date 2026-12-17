@@ -14,6 +14,8 @@ const MapView = (() => {
     const recent = all.filter(e => e.first > since && (e.via || e.srcs.includes('liked') || e.srcs.includes('manual'))).sort((a, b) => b.first - a.first).slice(0, 30);
     return [...new Set([...all.slice(0, 70), ...recent])];
   };
+  // Links are drawn as slack threads (a gentle curve) rather than straight lines.
+  const thread = d => { const a = d.source, b = d.target, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, k = 0.18; return `M${a.x},${a.y} Q${mx - dy * k},${my + dx * k} ${b.x},${b.y}`; };
   const linkKey = l => [l.source.id || l.source, l.target.id || l.target].sort().join('|');
 
   function build() {
@@ -68,7 +70,7 @@ const MapView = (() => {
       .force('collide', d3.forceCollide().radius(n => radius(n) + 5))
       .force('x', d3.forceX().strength(0.04)).force('y', d3.forceY().strength(0.06))
       .on('tick', () => {
-        gLinks.selectAll('line').attr('x1', d => d.source.x).attr('y1', d => d.source.y).attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+        gLinks.selectAll('path').attr('d', thread);
         gNodes.selectAll('g.mn').attr('transform', d => `translate(${d.x},${d.y})`);
       });
     $$('input[name=mapMode]').forEach(r => r.onchange = () => { mode = r.value; select(null); render(true); fitSoon(); });
@@ -110,7 +112,7 @@ const MapView = (() => {
     let added = 0;
     nodes = g.nodes.map(n => { const o = old.get(n.id); if (o && !reset) Object.assign(n, { x: o.x, y: o.y, vx: o.vx, vy: o.vy }); else if (old.size && !reset) { added++; n.born = true; const nb = g.links.find(l => l.source === n.id || l.target === n.id); const p = nb && old.get(nb.source === n.id ? nb.target : nb.source); if (p) Object.assign(n, { x: p.x + (Math.random() - 0.5) * 30, y: p.y + (Math.random() - 0.5) * 30 }); } return n; });
     links = g.links;
-    gLinks.selectAll('line').data(links, linkKey).join('line').attr('class', d => 'ml ' + d.kind).selectAll('title').data(d => [d]).join('title').text(d => d.why);
+    gLinks.selectAll('path').data(links, linkKey).join('path').attr('class', d => 'ml ' + d.kind).selectAll('title').data(d => [d]).join('title').text(d => d.why);
     const sel = gNodes.selectAll('g.mn').data(nodes, d => d.id).join(enter => {
       const el = enter.append('g');
       el.append('circle').attr('class', 'ring');
@@ -137,7 +139,7 @@ const MapView = (() => {
     if (selId) links.forEach(l => { const a = l.source.id, b = l.target.id; if (a === selId || b === selId) { nb.add(a); nb.add(b); hl.add(l); } });
     $('#mapSvg').classList.toggle('dim', !!selId);
     gNodes.selectAll('g.mn').classed('sel', d => d.id === selId).classed('nb', d => nb.has(d.id) && d.id !== selId);
-    gLinks.selectAll('line').classed('hl', d => hl.has(d));
+    gLinks.selectAll('path').classed('hl', d => hl.has(d));
     info(selId ? nodes.find(n => n.id === selId) : null, [...hl]);
   }
 
