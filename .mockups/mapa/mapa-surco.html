@@ -1,0 +1,111 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa · Surco</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"><link rel="stylesheet" href="../base.css">
+<style>
+body{height:100vh;overflow:hidden}
+.page{height:calc(100vh - 64px);display:grid;grid-template-rows:auto minmax(0,1fr);padding:20px 40px 100px;gap:16px;max-width:1600px;margin:0 auto}
+.bar{display:flex;align-items:center;gap:20px}
+.bar h1{font:500 28px var(--head);letter-spacing:-.6px;margin:0}
+.stats{font:500 12px var(--mono);color:var(--mut)}
+.stats b{color:var(--txt);font-weight:500}
+.seg{display:flex;gap:2px;background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:3px;font:500 13px var(--head);margin-left:auto}
+.seg span{padding:6px 12px;border-radius:7px;color:var(--mut);cursor:pointer}.seg .on{background:var(--surf2);color:var(--txt)}
+.body{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;min-height:0}
+.stage{position:relative;border:1px solid var(--line);border-radius:20px;background:radial-gradient(circle at 50% 50%,#14161c,#0f1014 70%);overflow:hidden}
+.stage svg{width:100%;height:100%;display:block;cursor:grab}
+.ctl{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.ctl span{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surf);border:1px solid var(--line);color:var(--mut);font:500 16px var(--head)}
+.side{border:1px solid var(--line);border-radius:20px;background:var(--surf);padding:20px;overflow:auto;display:flex;flex-direction:column;gap:20px}
+.side h5{font:500 12px var(--head);color:var(--mut);margin:0 0 10px}
+.lg{display:grid;gap:8px;font-size:13px;color:var(--mut)}
+.lg div{display:flex;align-items:center;gap:10px}
+.dot{width:10px;height:10px;border-radius:50%}
+.ln{width:22px;height:0;border-top:2px solid}
+.recent a{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--txt);text-decoration:none}
+.recent small{margin-left:auto;font:500 11px var(--mono);color:var(--dim)}
+.card h3{font:600 22px var(--head);margin:4px 0 2px}.card .k{font:500 11px var(--mono);color:var(--dim)}
+.card p{font-size:13px;color:var(--mut);margin:8px 0}
+.card .path{display:flex;align-items:center;gap:8px;font-size:13px;margin:12px 0;flex-wrap:wrap}
+.card .path span{padding:4px 10px;border-radius:8px;background:var(--surf2)}
+.card .path i{color:var(--vio);font-style:normal}
+.card .btn{width:100%;justify-content:center;margin-top:8px}
+/* graph */
+.l{fill:none;stroke:rgba(243,241,234,.1);stroke-width:1.2}
+.l.share{stroke:rgba(243,241,234,.16);stroke-dasharray:3 5}
+.l.via{stroke:url(#gv);stroke-width:2.4;stroke-dasharray:6 8;animation:flow 1.6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-14}}
+.n text{font:500 12px var(--body);fill:var(--mut);paint-order:stroke;stroke:#101116;stroke-width:4px;pointer-events:none}
+.n.g circle{fill:#1b1e25;stroke:rgba(243,241,234,.35);stroke-width:1.5}
+.n.g text{font:600 14px var(--head);fill:var(--txt)}
+.n.a circle{stroke:#101116;stroke-width:2}
+.n.a.small text{opacity:0}
+svg.dim .n:not(.on):not(.nb){opacity:.18}svg.dim .l:not(.hl){opacity:.08}
+svg.dim .n.nb text,svg.dim .n.on text{opacity:1;fill:var(--txt)}
+.l.hl{stroke:var(--acc);stroke-width:2;opacity:1}.l.via.hl{stroke:url(#gv)}
+.n.on circle{stroke:var(--txt);stroke-width:2.5}
+.halo{fill:none;stroke:var(--vio);stroke-width:1.5;opacity:.6}
+@media (prefers-reduced-motion:reduce){.l.via{animation:none}}
+@media(max-width:700px){body{overflow:auto;height:auto}.page{height:auto;padding:16px 16px 24px}.bar{flex-wrap:wrap;gap:8px}.bar h1{font-size:24px}.seg{margin-left:0;width:100%}.seg span{flex:1;text-align:center}
+.body{grid-template-columns:1fr}.stage{height:72vh}.side{padding:16px}.stats{order:3}}
+</style></head><body><div class="tag" style="top:auto;bottom:16px;right:auto;left:16px">Mapa · Surco</div>
+<header class="top"><div class="brand"><span class="mark"></span>Órbita<small>beta</small></div>
+<nav class="nav"><a>Descubrir</a><a>Mis gustos</a><a>Guardados</a><a class="on">Mapa</a></nav><div class="r"><span>Playlists</span><span>Feedback</span></div></header>
+<div class="page">
+<div class="bar"><h1>Tu mapa musical</h1><span class="stats" id="stats"></span>
+<div class="seg"><span class="on">Todo</span><span>Géneros</span><span>Artistas</span><span>Descubrimientos</span></div></div>
+<div class="body"><div class="stage"><svg id="svg"><defs><linearGradient id="gv" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#3fe0c5"/></linearGradient></defs></svg>
+<div class="ctl"><span>+</span><span>−</span><span>◎</span><span>⤢</span></div></div>
+<aside class="side" id="side"></aside></div></div>
+<div class="dock"><div class="disc"></div><div><b>¿Qué quieres descubrir hoy?</b><span>Previews de 30 s</span></div><div class="play"></div></div>
+<script src="../../vendor/d3.min.js"></script>
+<script>
+const ART=[{"name":"Khruangbin","n":40,"genres":["psychedelic soul","funk"],"srcs":["playlist"],"first":1792358893869},{"name":"Tame Impala","n":38,"genres":["psychedelic rock","indie"],"srcs":["playlist"],"first":1792272493869},{"name":"Frank Ocean","n":36,"genres":["r&b","neo soul"],"srcs":["playlist"],"first":1792186093869},{"name":"Altın Gün","n":12,"genres":["anatolian rock","psychedelic rock"],"srcs":["playlist"],"first":1797370093869,"via":"Khruangbin"},{"name":"Men I Trust","n":22,"genres":["dream pop","indie"],"srcs":["playlist"],"first":1792013293869},{"name":"Mac DeMarco","n":20,"genres":["indie","lo-fi"],"srcs":["playlist"],"first":1791926893869},{"name":"Bad Bunny","n":30,"genres":["reggaeton","latin trap"],"srcs":["playlist"],"first":1791840493869},{"name":"Rosalía","n":26,"genres":["flamenco pop","pop"],"srcs":["playlist"],"first":1791754093869},{"name":"Bomba Estéreo","n":18,"genres":["cumbia","electro tropical"],"srcs":["playlist"],"first":1791667693869},{"name":"Los Ángeles Azules","n":16,"genres":["cumbia"],"srcs":["playlist"],"first":1791581293869},{"name":"Natalia Lafourcade","n":24,"genres":["latin folk","pop"],"srcs":["playlist"],"first":1791494893869},{"name":"Café Tacvba","n":28,"genres":["rock en español","indie"],"srcs":["playlist"],"first":1791408493869},{"name":"Hailu Mergia","n":6,"genres":["ethio-jazz","funk"],"srcs":["playlist"],"first":1797456493869,"via":"Khruangbin"},{"name":"Mdou Moctar","n":8,"genres":["desert blues","psychedelic rock"],"srcs":["playlist"],"first":1797283693869,"via":"Altın Gün"},{"name":"Bab L'Bluz","n":5,"genres":["gnawa","psychedelic rock"],"srcs":["playlist"],"first":1797456493869,"via":"Altın Gün"},{"name":"SZA","n":25,"genres":["r&b","neo soul"],"srcs":["playlist"],"first":1791062893869},{"name":"Daniel Caesar","n":19,"genres":["r&b","neo soul"],"srcs":["playlist"],"first":1790976493869},{"name":"Kali Uchis","n":21,"genres":["r&b","latin pop"],"srcs":["playlist"],"first":1790890093869},{"name":"Thundercat","n":14,"genres":["funk","jazz fusion"],"srcs":["playlist"],"first":1790803693869},{"name":"Radiohead","n":33,"genres":["art rock","indie"],"srcs":["playlist"],"first":1790717293869},{"name":"Portishead","n":15,"genres":["trip hop"],"srcs":["playlist"],"first":1790630893869},{"name":"Massive Attack","n":13,"genres":["trip hop","electronic"],"srcs":["playlist"],"first":1790544493869},{"name":"Bonobo","n":17,"genres":["electronic","downtempo"],"srcs":["playlist"],"first":1790458093869},{"name":"Nicolás Jaar","n":11,"genres":["electronic","downtempo"],"srcs":["playlist"],"first":1790371693869},{"name":"Caribou","n":12,"genres":["electronic","indie"],"srcs":["playlist"],"first":1790285293869},{"name":"Four Tet","n":10,"genres":["electronic","downtempo"],"srcs":["playlist"],"first":1790198893869},{"name":"Buena Vista Social Club","n":9,"genres":["son cubano"],"srcs":["playlist"],"first":1790112493869},{"name":"Orquesta Akokán","n":4,"genres":["son cubano","mambo"],"srcs":["playlist"],"first":1797370093869,"via":"Buena Vista Social Club"},{"name":"Celia Cruz","n":10,"genres":["salsa","son cubano"],"srcs":["playlist"],"first":1789939693869},{"name":"Peso Pluma","n":14,"genres":["corridos tumbados","latin trap"],"srcs":["playlist"],"first":1789853293869},{"name":"Feid","n":18,"genres":["reggaeton","latin pop"],"srcs":["playlist"],"first":1789766893869},{"name":"J Balvin","n":16,"genres":["reggaeton","latin pop"],"srcs":["playlist"],"first":1789680493869},{"name":"Mon Laferte","n":15,"genres":["latin pop","rock en español"],"srcs":["playlist"],"first":1789594093869},{"name":"Zoé","n":20,"genres":["rock en español","dream pop"],"srcs":["playlist"],"first":1789507693869},{"name":"Beach House","n":18,"genres":["dream pop","indie"],"srcs":["playlist"],"first":1789421293869},{"name":"Arctic Monkeys","n":27,"genres":["indie","rock"],"srcs":["playlist"],"first":1789334893869},{"name":"The Strokes","n":22,"genres":["rock","indie"],"srcs":["playlist"],"first":1789248493869},{"name":"Fleetwood Mac","n":19,"genres":["rock","soft rock"],"srcs":["playlist"],"first":1789162093869},{"name":"Stevie Wonder","n":17,"genres":["funk","soul"],"srcs":["playlist"],"first":1789075693869},{"name":"Erykah Badu","n":12,"genres":["neo soul","r&b"],"srcs":["playlist"],"first":1788989293869}], now=Date.now(), day=864e5;
+const TOP=new Set([...ART].sort((a,b)=>b.n-a.n).slice(0,12).map(a=>a.name));
+const tier=a=>a.via||now-a.first<30*day?'new':TOP.has(a.name)?'core':'mid';
+const COL={core:'#c6f432',mid:'#3fe0c5',new:'#7c5cff'};
+const gw={},mem={};ART.forEach(a=>a.genres.forEach((g,i)=>{gw[g]=(gw[g]||0)+Math.min(8,a.n)*(i?.5:1);(mem[g]=mem[g]||[]).push(a.name)}));
+const genres=Object.keys(gw).sort((a,b)=>gw[b]-gw[a]).slice(0,22);const gs=new Set(genres);
+const N=[],L=[],byId={};const add=o=>{byId[o.id]=o;N.push(o)};
+genres.forEach(g=>add({id:'g:'+g,t:'g',label:g,w:gw[g]}));
+ART.forEach(a=>add({id:'a:'+a.name,t:'a',label:a.name,w:a.n,tier:tier(a),a}));
+ART.forEach(a=>a.genres.filter(g=>gs.has(g)).slice(0,2).forEach(g=>L.push({source:'a:'+a.name,target:'g:'+g,k:'genre'})));
+ART.filter(a=>a.via).forEach(a=>L.push({source:'a:'+a.via,target:'a:'+a.name,k:'via'}));
+for(let i=0;i<genres.length;i++)for(let j=i+1;j<genres.length;j++){const s=mem[genres[i]].filter(x=>mem[genres[j]].includes(x));if(s.length>=2)L.push({source:'g:'+genres[i],target:'g:'+genres[j],k:'share'})}
+const r=n=>n.t==='g'?12+Math.sqrt(n.w)*2.2:5+Math.min(9,Math.sqrt(n.w)*1.5);
+document.getElementById('stats').innerHTML=`<b>${genres.length}</b> géneros · <b>${ART.length}</b> artistas · <b>${L.length}</b> conexiones`;
+const svg=d3.select('#svg'),box=svg.node().getBoundingClientRect();svg.attr('viewBox',[-box.width/2,-box.height/2,box.width,box.height]);
+const g=svg.append('g');
+const sim=d3.forceSimulation(N).force('link',d3.forceLink(L).id(d=>d.id).distance(l=>l.k==='genre'?64:l.k==='via'?70:130).strength(l=>l.k==='genre'?.8:l.k==='share'?.12:.5))
+.force('charge',d3.forceManyBody().strength(n=>n.t==='g'?-420:-110)).force('collide',d3.forceCollide(n=>Math.max(r(n)+10,(n.t==='g'||n.tier==='new'||n.w>=14)?n.label.length*3.6:0)).iterations(3)).force('x',d3.forceX().strength(.06*Math.min(2.5,box.height/box.width))).force('y',d3.forceY().strength(.06*Math.min(2.5,box.width/box.height))).stop();
+for(let i=0;i<400;i++)sim.tick(); // llega ya acomodado
+const curve=d=>{const a=d.source,b=d.target,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y,k=.12;return`M${a.x},${a.y} Q${mx-dy*k},${my+dx*k} ${b.x},${b.y}`};
+const ls=g.append('g').selectAll('path').data(L).join('path').attr('class',d=>'l '+d.k);
+const ns=g.append('g').selectAll('g').data(N).join('g').attr('class',d=>`n ${d.t}${d.t==='a'&&d.w<14&&d.tier!=='new'?' small':''}`);
+ns.filter(d=>d.tier==='new').append('circle').attr('class','halo').attr('r',d=>r(d)+5);
+ns.append('circle').attr('r',r).attr('fill',d=>d.t==='a'?COL[d.tier]:null);
+ns.append('text').attr('text-anchor','middle').attr('dy',d=>r(d)+(d.t==='g'?17:14)).text(d=>d.label);
+const draw=()=>{ls.attr('d',curve);ns.attr('transform',d=>`translate(${d.x},${d.y})`)};draw();
+sim.alpha(.08).alphaDecay(.02).on('tick',draw).restart(); // movimiento suave, sin rebotes
+// fit
+const xs=N.map(n=>n.x),ys=N.map(n=>n.y),w=Math.max(...xs)-Math.min(...xs)+140,h=Math.max(...ys)-Math.min(...ys)+120,k=Math.max(box.width<600?.85:.3,Math.min(1.4,box.width/w,box.height/h));
+const z=d3.zoom().scaleExtent([.3,4]).on('zoom',e=>g.attr('transform',e.transform));svg.call(z).call(z.transform,d3.zoomIdentity.scale(k).translate(-(Math.max(...xs)+Math.min(...xs))/2,-(Math.max(...ys)+Math.min(...ys))/2));
+const side=document.getElementById('side');
+const overview=()=>{side.innerHTML=`<div><h5>Qué significan los colores</h5><div class="lg">
+<div><span class="dot" style="background:#c6f432"></span>Tus favoritos</div><div><span class="dot" style="background:#3fe0c5"></span>También te gustan</div>
+<div><span class="dot" style="background:#7c5cff;box-shadow:0 0 0 3px #101116,0 0 0 4px #7c5cff"></span>Descubiertos con Órbita</div>
+<div><span class="dot" style="background:#1b1e25;border:1.5px solid rgba(243,241,234,.4)"></span>Género</div>
+<div><span class="ln" style="border-color:#7c5cff;border-top-style:dashed"></span>Lo descubriste por</div><div><span class="ln" style="border-color:rgba(243,241,234,.2)"></span>Pertenece a</div></div></div>
+<div class="recent"><h5>Descubiertos hace poco</h5>${ART.filter(a=>a.via).sort((a,b)=>b.first-a.first).map(a=>`<a href="#" data-id="a:${a.name}"><span class="dot" style="background:#7c5cff"></span>${a.name}<small>${Math.round((now-a.first)/day)} d</small></a>`).join('')}</div>`;
+side.querySelectorAll('[data-id]').forEach(el=>el.onclick=e=>{e.preventDefault();select(el.dataset.id)})};
+function chain(n){const c=[n.label];let a=n.a;while(a&&a.via){c.unshift(a.via);a=ART.find(x=>x.name===a.via)}return c}
+function select(id){const n=byId[id];if(!n){svg.classed('dim',false);ns.classed('on nb',false);ls.classed('hl',false);return overview()}
+const nb=new Set();ls.classed('hl',l=>{const h=l.source.id===id||l.target.id===id;if(h){nb.add(l.source.id);nb.add(l.target.id)}return h});
+svg.classed('dim',true);ns.classed('on',d=>d.id===id).classed('nb',d=>nb.has(d.id)&&d.id!==id);
+const ch=n.a?chain(n):[];
+side.innerHTML=`<div class="card"><span class="k">${n.t==='g'?'Género':n.tier==='new'?'Artista · descubierto hace '+Math.round((now-n.a.first)/day)+' días':'Artista'}</span><h3>${n.label}</h3>
+${n.a?`<p>${n.a.genres.join(' · ')}</p>`:`<p>${mem[n.label].length} de tus artistas: ${mem[n.label].slice(0,6).join(', ')}</p>`}
+${ch.length>1?`<h5 style="margin-top:16px">Cómo llegaste aquí</h5><div class="path">${ch.map(x=>`<span>${x}</span>`).join('<i>→</i>')}</div>`:''}
+<button class="btn pri">${n.t==='g'?'Explorar '+n.label:'Canciones que no conozco'}</button><button class="btn">Artistas parecidos</button><button class="btn">Playlist desde aquí</button></div>`}
+ns.on('click',(e,d)=>{e.stopPropagation();select(d.id)});svg.on('click',()=>select(null));
+const q=new URLSearchParams(location.search).get('sel');q?select(q):overview();
+</script></body></html>

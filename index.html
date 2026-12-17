@@ -220,33 +220,32 @@
   </section>
 
   <!-- MAPA -->
-  <section class="view" data-view="mapa" hidden>
-    <h1 class="big">Tu mapa musical</h1>
-    <p class="lede">Explora cómo se conectan tus artistas, géneros y descubrimientos. Un mapa de tu universo musical que crece contigo.</p>
+  <section class="view map-view" data-view="mapa" hidden>
+    <div class="map-bar">
+      <h1 class="big">Tu mapa musical</h1>
+      <span id="mapStatus" class="map-stats" aria-live="polite"></span>
+      <div class="seg map-modes" role="radiogroup" aria-label="Vista del mapa">
+        <label><input type="radio" name="mapMode" value="both" checked><span>Todo</span></label>
+        <label><input type="radio" name="mapMode" value="genres"><span>Géneros</span></label>
+        <label><input type="radio" name="mapMode" value="artists"><span>Artistas</span></label>
+        <label><input type="radio" name="mapMode" value="new"><span>Descubrimientos</span></label>
+      </div>
+    </div>
     <div class="map-wrap" id="mapWrap">
       <div class="map-stage">
         <svg id="mapSvg" aria-label="Mapa musical"></svg>
-        <div class="map-top">
-          <div class="seg" role="radiogroup" aria-label="Vista del mapa">
-            <label><input type="radio" name="mapMode" value="both" checked><span>Todo</span></label>
-            <label><input type="radio" name="mapMode" value="genres"><span>Géneros</span></label>
-            <label><input type="radio" name="mapMode" value="artists"><span>Artistas</span></label>
-          </div>
-          <span id="mapStatus" class="mut"></span>
-        </div>
         <div class="map-ctl">
-          <button class="icon-btn" id="mapZoomIn" type="button" title="Acercar">+</button>
-          <button class="icon-btn" id="mapZoomOut" type="button" title="Alejar">−</button>
-          <button class="icon-btn" id="mapFit" type="button" title="Centrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
-          <button class="icon-btn" id="mapFull" type="button" title="Pantalla completa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-        </div>
-        <div class="map-legend">
-          <span><i class="lg-genre"></i>Género</span><span><i class="lg-artist"></i>Artista</span><span><i class="lg-new"></i>Nuevo</span>
-          <span><b class="ln genre"></b>Pertenece</span><span><b class="ln en"></b>Géneros vecinos (Every Noise)</span><span><b class="ln rel"></b>Artistas relacionados</span><span><b class="ln via"></b>Lo descubriste por</span>
+          <button class="icon-btn" id="mapZoomIn" type="button" title="Acercar" aria-label="Acercar">+</button>
+          <button class="icon-btn" id="mapZoomOut" type="button" title="Alejar" aria-label="Alejar">−</button>
+          <button class="icon-btn" id="mapFit" type="button" title="Centrar" aria-label="Centrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+          <button class="icon-btn" id="mapFull" type="button" title="Pantalla completa" aria-label="Pantalla completa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         </div>
         <p id="mapEmpty" class="empty map-empty" hidden>Importa tus playlists en Mis gustos o guarda canciones en Descubrir para ver tu mapa.</p>
       </div>
-      <aside id="mapInfo" class="map-info" hidden></aside>
+      <aside class="map-side" id="mapSide">
+        <div id="mapOverview"></div>
+        <div id="mapInfo" class="map-info" hidden></div>
+      </aside>
     </div>
     <div class="map-grip" id="mapGrip" role="separator" aria-label="Cambiar el tamaño del mapa" title="Arrastra para hacer el mapa más grande o más chico"><i></i></div>
   </section>

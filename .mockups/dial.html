@@ -1,0 +1,54 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"><link rel="stylesheet" href="base.css">
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:56px 40px 120px}
+h1{font:500 48px/1.05 var(--head);letter-spacing:-1.4px;margin:0;max-width:760px}
+.lede{color:var(--mut);font-size:17px;margin:14px 0 32px;max-width:600px}
+.line{display:flex;align-items:center;gap:12px;background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 20px}
+.line .q{flex:1;font:500 19px var(--head);color:var(--dim)}
+.radio{margin-top:28px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,#14161b,#0f1014);padding:24px 28px 20px;position:relative;overflow:hidden}
+.radio .hd{display:flex;justify-content:space-between;font:500 12px var(--mono);color:var(--dim);margin-bottom:18px}
+.radio .hd b{color:var(--txt);font-weight:500}
+.band{position:relative;height:150px}
+.ticks{position:absolute;left:0;right:0;bottom:34px;height:44px;background:repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 12px);mask:linear-gradient(transparent 55%,#000 55%);-webkit-mask:linear-gradient(transparent 55%,#000 55%)}
+.ticks.big{background:repeating-linear-gradient(90deg,var(--mut) 0 1px,transparent 1px 120px);mask:none;-webkit-mask:none;height:44px}
+.glow{position:absolute;left:0;right:0;bottom:34px;height:4px;border-radius:2px;background:var(--grad);opacity:.9}
+.scale{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;font:500 12px var(--mono);color:var(--mut)}
+.needle{position:absolute;left:68%;top:0;bottom:22px;width:2px;background:var(--acc)}
+.needle::before{content:"";position:absolute;left:-7px;top:-2px;width:16px;height:16px;border-radius:50%;background:var(--acc)}
+.st{position:absolute;font:500 13px var(--head);color:var(--mut);white-space:nowrap;transform:translateX(-50%)}
+.st i{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;margin:4px auto 0}
+.st.hot{color:var(--acc)}
+.channels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:28px}
+.ch{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:12px}
+.ch .cover{aspect-ratio:16/9}.ch .n{font:500 11px var(--mono);color:var(--dim);display:flex;justify-content:space-between;margin-bottom:10px}
+.ch h4{margin:10px 0 0;font:600 15px var(--head)}.ch p{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.ch .why{font-size:12.5px;color:var(--teal);margin-top:6px}
+.fmt{display:flex;gap:18px;margin-top:14px;font:500 13px var(--head);color:var(--mut)}.fmt .on{color:var(--txt);border-bottom:2px solid var(--acc);padding-bottom:4px}
+@media(max-width:700px){.wrap{padding:28px 16px 120px}h1{font-size:32px}.lede{font-size:15px}.line .q{font-size:16px}.line .btn span{display:none}
+.radio{padding:18px 16px}.st.hide{display:none}.st.hot{left:52%!important}.channels{grid-template-columns:1fr 1fr}.fmt{overflow:hidden;white-space:nowrap}}
+</style></head><body><div class="tag">Opción 2 · Dial</div>
+<header class="top"><div class="brand"><span class="mark"></span>Órbita<small>beta</small></div>
+<nav class="nav"><a class="on">Descubrir</a><a>Mis gustos</a><a>Guardados</a><a>Mapa</a></nav><div class="r"><span>Playlists</span><span>Feedback</span></div></header>
+<main class="wrap">
+<h1>Sintoniza qué tan lejos del algoritmo quieres ir</h1>
+<p class="lede">Escribe un mood, una actividad o un artista y mueve el dial: cerca es lo que ya conoces, lejos es lo que nunca te habrían recomendado.</p>
+<div class="line"><div class="q">algo melancólico con groove para manejar de noche</div><button class="btn pri">Descubrir</button></div>
+<div class="fmt"><span class="on">Auto</span><span>Canciones</span><span>Artistas</span><span>Álbumes</span><span>Playlist</span></div>
+<div class="radio"><div class="hd"><span>QUÉ TAN DIFERENTE</span><b>68 · Lejos</b></div>
+<div class="band"><div class="ticks"></div><div class="ticks big"></div><div class="glow"></div>
+<span class="st" style="left:8%;top:18px">Khruangbin<i></i></span>
+<span class="st hide" style="left:30%;top:46px">Men I Trust<i></i></span>
+<span class="st" style="left:50%;top:10px">Bab L'Bluz<i></i></span>
+<span class="st hot" style="left:61%;top:40px">Altın Gün<i></i></span>
+<span class="st hide" style="left:88%;top:16px">Hailu Mergia<i></i></span>
+<div class="needle"></div>
+<div class="scale"><span>Cerca</span><span>25</span><span>50</span><span>75</span><span>Lejos</span></div></div></div>
+<div class="channels">
+<div class="ch"><div class="n"><span>CH 01</span><span>0:30</span></div><div class="cover c1"></div><h4>Altın Gün</h4><p>Yol</p><div class="why">groove psicodélico, voces en turco</div></div>
+<div class="ch"><div class="n"><span>CH 02</span><span>0:30</span></div><div class="cover c2"></div><h4>Bab L'Bluz</h4><p>Nayda!</p><div class="why">guitarras hipnóticas, más rápido</div></div>
+<div class="ch"><div class="n"><span>CH 03</span><span>0:30</span></div><div class="cover c3"></div><h4>Hailu Mergia</h4><p>Lala Belu</p><div class="why">jazz etíope para la noche</div></div>
+<div class="ch"><div class="n"><span>CH 04</span><span>0:30</span></div><div class="cover c5"></div><h4>Mdou Moctar</h4><p>Afrique Victime</p><div class="why">más lejos: rock del desierto</div></div>
+</div></main>
+<div class="dock"><div class="disc"></div><div><b>¿Qué quieres descubrir hoy?</b><span>Previews de 30 s</span></div><div class="play"></div></div>
+</body></html>
