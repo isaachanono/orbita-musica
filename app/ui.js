@@ -1,6 +1,6 @@
 import './globals.js';
 import { playTrack, sameTrack, syncPlaying } from './player.js';
-import { newSession, nextItems, toTrack } from './ranking.js';
+import { newSession, nextItems, pureDeep, resolveMaybe, toTrack } from './ranking.js';
 import { DB_KEY, S, addArtist, applyProfile, db, hooks, markKnownTrack, persist, retired, shazamArtists, tasteList } from './session.js';
 import { $, $$, K, TK, cssUrl, esc, flag, icon, links, safeHref, shuffle, sleep, status, toast, uid } from './util.js';
 
@@ -55,13 +55,14 @@ export function tile(it, fmt) {
   const el = document.createElement('article');
   el.className = `tile ${fmt}`; el.dataset.tid = t.id;
   el.innerHTML = `<div class="art" style="background-image:url('${cssUrl(cover)}')"><button class="pbtn" title="Preview 30 s">${icon('play')}</button></div>
-  <div class="meta"><div class="t-title go" data-open="${fmt === 'artist' ? 'artist' : 'album'}" title="Ver más de ${esc(title)}">${esc(title)}</div><div class="t-sub">${sub}</div><div class="why">${esc(it.why)}</div><div class="tags" data-artist="${esc(a.name)}"></div>
+  <div class="meta"><div class="t-title go" data-open="${fmt === 'artist' ? 'artist' : 'album'}" title="Ver más de ${esc(title)}">${esc(title)}</div><div class="t-sub">${sub}</div><div class="why">${esc(it.why)}</div>${agreeBadge(t)}<div class="tags" data-artist="${esc(a.name)}"></div>
   <div class="t-acts">
     <button class="icon-btn" data-a="like" title="Guardar (te doy otra)">${icon('heart')}</button>
     <button class="icon-btn" data-a="known" title="Ya la conozco (te doy otra)">${icon('known')}</button>
     <button class="icon-btn" data-a="swap" title="Otra opción">${icon('swap')}</button>
     <button class="icon-btn" data-a="add" title="Añadir a playlist">${icon('plus')}</button>
     <button class="icon-btn" data-a="more" title="Ver más canciones y abrir en tu servicio">${icon('list')}</button>
+    <button class="icon-btn" data-a="seed" title="Añadir ${esc(a.name)} a tu constelación">${icon('orbit')}</button>
     <span class="links"><a href="https://open.spotify.com/search/${encodeURIComponent(q)}" target="_blank" rel="noopener">Spotify</a><a href="https://music.apple.com/us/search?term=${encodeURIComponent(q)}" target="_blank" rel="noopener">Apple</a></span>
   </div></div>`;
   const play = () => playTrack(t, currentTracks());
@@ -74,6 +75,7 @@ export function tile(it, fmt) {
     const act = b.dataset.a;
     if (act === 'add') { e.stopPropagation(); openMenu(b, [t]); return; }
     if (act === 'more') return detail(fmt === 'artist' ? 'artist' : 'album');
+    if (act === 'seed') { addSeed('artist', a.name); return; }
     if (act === 'like' && fmt !== 'track') return detail(fmt, { pick: true, onSaved: () => replaceTile(el) });
     if (act === 'known') { e.stopPropagation(); askKnown(b, { name: a.name, id: a.id, title: t.title, via: it.via }, () => replaceTile(el)); return; }
     if (act === 'like') { like(t); toast('Guardada ♥ — aquí va otra opción'); }
@@ -82,6 +84,8 @@ export function tile(it, fmt) {
   el._track = t;
   return el;
 }
+// Several independent sources pointing to the same artist is the strongest "this fits" signal we have: show it.
+export const agreeBadge = t => t.agree?.length > 1 ? `<div class="agree" title="Lo sugieren: ${esc(t.agree.join(', '))}">${icon('spark')}Coinciden ${t.agree.length} fuentes</div>` : '';
 export const currentTracks = () => $$('#results [data-tid]').map(el => el._track).filter(Boolean);
 
 export async function enrichTiles() {
@@ -107,6 +111,7 @@ export async function replaceTile(el) {
 
 export function likeMany(tracks, via = null) {
   const arts = new Map();
+  if (S.session) S.session.liked = [...(S.session.liked || []), ...tracks];
   for (const t of tracks) {
     if (!db.liked.some(x => sameTrack(x, t))) db.liked.unshift({ ...t, added: Date.now() });
     S.knownTracks.add(TK(t.artist, t.title));
@@ -221,21 +226,72 @@ export function renderDetail(o, d) {
 
 export function skeleton(n) { $('#results').innerHTML = Array.from({ length: n }, () => `<div class="tile skel"><div class="art"></div><div class="meta"><i></i><i></i></div></div>`).join(''); }
 
+// "Entendí": every part of the reading is a chip; × removes it and runs again with the rest (no re-parsing).
 export function showIntent(s) {
   const { intent, fmt } = s;
   const fmtName = { track: 'canciones', artist: 'artistas', album: 'álbumes', playlist: 'playlist' }[fmt];
+  const rm = (kind, v = '') => `<button type="button" class="rm" data-rm="${esc(kind)}" data-v="${esc(v)}" title="Quitar y volver a buscar">${icon('x')}</button>`;
+  const chip = (cls, html, kind, v) => `<span class="chip ${cls}">${html}${kind ? rm(kind, v) : ''}</span>`;
   const chips = [
-    `<span>Entendí:</span>`,
-    ...intent.moods.map(m => `<span class="chip">${esc(m.label)}</span>`),
-    ...intent.artists.map(a => `<span class="chip">como ${esc(a)}</span>`),
-    ...intent.deep.map(a => `<span class="chip g">más de ${esc(a)}</span>`),
-    intent.deepTaste ? `<span class="chip g">canciones nuevas de tus artistas</span>` : '',
-    ...s.scenes.map(x => `<span class="chip g">${esc(x.term)}${x.far ? ` <small>(vecina de ${esc(x.from)}${x.en ? ' en Every Noise' : ''})</small>` : ''}</span>`),
-    intent.era ? `<span class="chip">${esc(intent.era)}</span>` : '', intent.region ? `<span class="chip">${esc(intent.region)}</span>` : '',
-    intent.shazam ? `<span class="chip g">desde tus Shazams</span>` : s.useTaste ? `<span class="chip g">${icon('user')} según tus gustos${intent.fromProfile ? ' y tus géneros' : ''}</span>` : '',
-    `<span class="chip">→ ${fmtName}</span>`,
+    `<span class="lbl">Entendí</span>`,
+    ...intent.moods.map(m => chip('', esc(m.label), 'mood', m.label)),
+    ...intent.deep.filter(a => !intent.artists.includes(a)).map(a => chip('g', `canciones de ${esc(a)}`, 'deep', a)),
+    ...intent.artists.map(a => chip('', `${intent.deep.includes(a) ? 'con' : 'como'} ${esc(a)}`, 'artist', a)),
+    intent.deepTaste ? chip('g', 'canciones nuevas de tus artistas', 'deepTaste') : '',
+    ...s.scenes.map(x => chip('g', `${esc(x.term)}${x.far ? ` <small>vecina de ${esc(x.from)}</small>` : ''}`, 'scene', x.term)),
+    ...(intent.avoid?.genres || []).map(g => chip('no', `sin ${esc(g)}`, 'avoidG', g)),
+    ...(intent.avoid?.artists || []).map(a => chip('no', `sin ${esc(a)}`, 'avoidA', a)),
+    intent.instrumental ? chip('', 'instrumental', 'instrumental') : '',
+    intent.vocals ? chip('', intent.vocals === 'female' ? 'voz femenina' : 'voz masculina', 'vocals') : '',
+    s.tempo ? chip('', `${s.tempo[0] ? `${s.tempo[0]}–` : 'hasta '}${s.tempo[1]} bpm`, 'tempo') : '',
+    intent.era ? chip('', esc(intent.era), 'era') : '', intent.region ? chip('', esc(intent.region), 'region') : '',
+    intent.obscure ? chip('', 'poco conocido', 'obscure') : intent.popular ? chip('', 'más conocido', 'popular') : '',
+    intent.noRepeat ? chip('', 'sin repetir artistas', 'noRepeat') : '',
+    intent.shazam ? chip('g', 'desde tus Shazams') : s.useTaste ? chip('g', `${icon('user')} según tus gustos${intent.fromProfile ? ' y tus géneros' : ''}`, 'taste') : '',
+    intent.seeded ? chip('g', `${icon('orbit')} constelación (${intent.seeded})`) : '',
+    `<span class="chip fmt">→ ${fmtName}</span>`,
+    intent.missing?.length ? `<span class="miss">No encontré en el catálogo: ${esc(intent.missing.join(', '))}</span>` : '',
   ];
   $('#intent').innerHTML = chips.join(''); $('#intent').hidden = false;
+  $('#intent').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => dropFromIntent(b.dataset.rm, b.dataset.v));
+}
+function dropFromIntent(kind, v) {
+  const s = S.session; if (!s) return;
+  const i = structuredClone({ ...s.intent, moods: [] }); i.moods = s.intent.moods.filter(m => !(kind === 'mood' && m.label === v));
+  const del = (arr, x) => arr.filter(y => K(y) !== K(x));
+  if (kind === 'deep' || kind === 'artist') { i.deep = del(i.deep, v); i.artists = del(i.artists, v); }
+  if (kind === 'deepTaste') i.deepTaste = false;
+  if (kind === 'scene') { i.genres = del(i.genres, v); i.avoid.genres.push(v); }
+  if (kind === 'avoidG') i.avoid.genres = del(i.avoid.genres, v);
+  if (kind === 'avoidA') i.avoid.artists = del(i.avoid.artists, v);
+  if (['instrumental', 'obscure', 'popular', 'noRepeat'].includes(kind)) i[kind] = false;
+  if (['vocals', 'era', 'region'].includes(kind)) i[kind] = null;
+  if (kind === 'tempo') i.noTempo = true;
+  if (!i.deep.length) i.mix = false;
+  i.mix = !!i.deep.length && (i.moods.length || i.genres.length || i.artists.length || i.deep.length > 1);
+  run(i, { prompt: $('#prompt').value.trim(), useTaste: kind === 'taste' ? false : s.useTaste });
+}
+
+// Refine the current results without rewriting the prompt.
+const REFINE = {
+  known: { label: 'Más conocido', fn: o => { o.novelty = Math.max(0, o.novelty - 30); } },
+  far: { label: 'Más diferente', fn: o => { o.novelty = Math.min(100, o.novelty + 30); } },
+  up: { label: 'Más energía', fn: o => { o.intent.moods = [...o.intent.moods.filter(m => !['relajado', 'dormir'].includes(m.label)), ...MOODS.filter(m => m.label === 'energía')]; } },
+  down: { label: 'Más calma', fn: o => { o.intent.moods = [...o.intent.moods.filter(m => !['energía', 'ejercicio', 'fiesta'].includes(m.label)), ...MOODS.filter(m => m.label === 'relajado')]; } },
+  liked: { label: 'Más como lo que guardé', fn: o => { const names = [...new Set((S.session?.liked || []).map(t => t.artist))]; o.intent.artists = [...new Set([...names, ...o.intent.artists])].slice(0, 4); } },
+};
+export function renderRefine() {
+  const s = S.session, box = $('#refine'); if (!s || pureDeep(s)) { box.hidden = true; return; }
+  const keys = ['known', 'far', 'up', 'down', ...(s.liked?.length ? ['liked'] : [])];
+  box.innerHTML = `<span class="lbl">Ajustar</span>` + keys.map(k => `<button type="button" class="chip btn-chip" data-ref="${k}">${REFINE[k].label}</button>`).join('');
+  box.hidden = false;
+  box.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => {
+    const o = { intent: structuredClone({ ...s.intent, moods: [] }), novelty: s.novelty };
+    o.intent.moods = [...s.intent.moods];
+    REFINE[b.dataset.ref].fn(o);
+    if (o.novelty !== s.novelty) { nov.value = o.novelty; novLabel(); }
+    run(o.intent, { prompt: $('#prompt').value.trim(), useTaste: s.useTaste, novelty: o.novelty });
+  });
 }
 
 export async function discover() {
@@ -244,28 +300,49 @@ export async function discover() {
   const intent = parseIntent(prompt);
   if (intent.deepTaste && !tasteList().length) { toast('Primero importa tus playlists en Mis gustos'); return; }
   if (intent.shazam && !shazamArtists().length) { toast('Primero importa tus Shazams en Mis gustos'); location.hash = '#gustos'; return; }
-  if (!prompt && useTaste && db.prefs.genres?.length) { intent.genres = shuffle(db.prefs.genres.slice(0, 8).map(x => x.g)).slice(0, 2); intent.fromProfile = true; }
-  if (!prompt && !useTaste && !intent.shazam) { $('#prompt').focus(); toast(tasteList().length ? 'Escribe un prompt o activa “Usar mis gustos”' : 'Escribe un prompt (o importa tus playlists en Mis gustos)'); return; }
-  const novelty = +$('#novelty').value;
+  const seeds = db.prefs.seeds || [];
+  if (seeds.length) {
+    intent.artists = [...new Set([...intent.artists, ...seeds.filter(x => x.t === 'artist').map(x => x.name)])];
+    intent.genres = [...new Set([...intent.genres, ...seeds.filter(x => x.t === 'genre').map(x => x.name)])];
+    intent.seeded = seeds.length;
+  }
+  if (!prompt && !seeds.length && useTaste && db.prefs.genres?.length) { intent.genres = shuffle(db.prefs.genres.slice(0, 8).map(x => x.g)).slice(0, 2); intent.fromProfile = true; }
+  if (!prompt && !seeds.length && !useTaste && !intent.shazam) { $('#prompt').focus(); toast(tasteList().length ? 'Escribe un prompt o activa “Usar mis gustos”' : 'Escribe un prompt (o importa tus playlists en Mis gustos)'); return; }
+  const deep = intent.deep.length || intent.deepTaste;
+  if (prompt && !deep && !intent.maybe.length && !intent.shazam && !intent.genres.length && !intent.moods.length && !intent.artists.length && !intent.keywords.length && !intent.region) intent.keywords = [prompt];
+  let novelty = +$('#novelty').value;
+  if (intent.obscure) novelty = Math.max(novelty, 80);
+  if (intent.popular) novelty = Math.min(novelty, 30);
+  return run(intent, { prompt, useTaste, novelty });
+}
+
+// Runs a search for an already-parsed intent (prompt, chip removal, refine buttons, constellation).
+export async function run(intent, { prompt = '', useTaste = false, novelty = +$('#novelty').value } = {}) {
   const chosen = document.querySelector('input[name=format]:checked').value;
   let fmt = chosen === 'auto' ? (intent.format || 'track') : chosen;
-  const deep = intent.deep.length || intent.deepTaste;
-  if (deep && fmt === 'artist') fmt = 'track';
-  if (prompt && !deep && !intent.shazam && !intent.genres.length && !intent.moods.length && !intent.artists.length && !intent.keywords.length) intent.keywords = [prompt];
-  history.replaceState(null, '', '?' + new URLSearchParams({ q: prompt, f: chosen, n: novelty }) + '#descubrir');
-  const s = S.session = newSession({ intent, fmt, novelty, useTaste: (useTaste || intent.shazam) && !deep });
+  Telemetry.ev('buscar'); $('#go').disabled = true; $('#actions').hidden = true; $('#legend').hidden = true; $('#intent').hidden = true; $('#refine').hidden = true;
   const want = fmt === 'playlist' ? 25 : 9;
-  Telemetry.ev('buscar'); $('#go').disabled = true; $('#actions').hidden = true; $('#legend').hidden = true; $('#intent').hidden = true;
-  status('#status', deep ? 'Buscando canciones que no tienes registradas de esos artistas…' : useTaste ? 'Explorando escenas y artistas cercanos a lo que escuchas…' : 'Explorando escenas y artistas relacionados…');
   fmt === 'playlist' ? ($('#results').innerHTML = '') : skeleton(9);
+  if (intent.maybe?.length) { status('#status', `Buscando a ${intent.maybe.join(', ')} en el catálogo…`); await soft('deezer', resolveMaybe(intent), null); }
+  const deep = intent.deep.length || intent.deepTaste;
+  if (deep && !intent.mix && fmt === 'artist') fmt = 'track';
+  history.replaceState(null, '', '?' + new URLSearchParams({ q: prompt, f: chosen, n: novelty }) + '#descubrir');
+  const s = S.session = newSession({ intent, fmt, novelty, useTaste: (useTaste || intent.shazam) && !(deep && !intent.mix), want });
+  if (intent.noTempo) s.tempo = null;
+  const named = intent.deep.length;
+  status('#status', deep && !intent.mix ? `Buscando canciones que no tienes registradas de ${named > 1 ? `${named} artistas` : 'ese artista'}…`
+    : intent.mix ? `Mezclando canciones de ${intent.deep.slice(0, 3).join(', ')} con artistas nuevos que encajan…`
+    : s.tempo ? `Buscando escenas y artistas, y revisando el tempo (${s.tempo[0] ? s.tempo[0] + '–' : 'hasta '}${s.tempo[1]} bpm)…`
+    : useTaste ? 'Explorando escenas y artistas cercanos a lo que escuchas…' : 'Explorando escenas, radios y artistas relacionados…');
   try {
     const items = await nextItems(s, want);
     if (s !== S.session) return;
     showIntent(s);
-    if (!items.length) { $('#results').innerHTML = ''; status('#status', 'No encontré nada nuevo con eso. Prueba otras palabras, un género o "como <artista>".'); return; }
+    if (!items.length) { $('#results').innerHTML = ''; status('#status', 'No encontré nada nuevo con eso. Quita algo de «Entendí», prueba otras palabras, un género o "como <artista>".'); return; }
     status('#status', '');
     $('#results').innerHTML = '';
-    if (fmt === 'playlist') { renderDraft(items.map(toTrack), prompt); return; }
+    renderRefine();
+    if (fmt === 'playlist') { renderDraft(orderPlaylist(items.map(toTrack)), prompt || (intent.seeded ? 'Mi constelación' : '')); return; }
     items.forEach(i => $('#results').appendChild(tile(i, fmt)));
     $('#legend').hidden = false; $('#actions').hidden = false;
     syncPlaying(); enrichTiles();
@@ -275,22 +352,31 @@ export async function discover() {
 }
 
 /* playlist format: an editable draft you can save */
+const ORIGIN = [[/^radio:/, 'Radio ListenBrainz'], [/^deep:/, 'Artistas que pediste'], [/^mb:/, 'Por región'], [/^en:/, 'Every Noise'], [/^lib:/, 'Afines'], [/./, 'Escenas']];
+const originOf = t => (ORIGIN.find(([re]) => re.test(t.scene || '')) || [, t.why?.startsWith('Porque') ? 'Tus gustos' : 'Afines'])[1];
+export function draftSummary(tracks) {
+  const by = {}; tracks.forEach(t => { const o = t.scene ? originOf(t) : (t.why?.startsWith('Porque') || t.why?.startsWith('Más allá') ? 'Tus gustos' : 'Afines'); by[o] = (by[o] || 0) + 1; });
+  const artists = new Set(tracks.map(t => K(t.artist))).size;
+  const agree = tracks.filter(t => t.agree?.length > 1).length;
+  return `<b>${tracks.length}</b> canciones · <b>${artists}</b> artistas${agree ? ` · <b>${agree}</b> con varias fuentes de acuerdo` : ''}<span class="mix">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<i>${esc(k)} ${n}</i>`).join('')}</span>`;
+}
 export function renderDraft(tracks, prompt) {
   const name = prompt ? prompt.charAt(0).toUpperCase() + prompt.slice(1, 60) : 'Según mis gustos';
   const box = document.createElement('div');
-  box.style.gridColumn = '1 / -1';
-  box.innerHTML = `<div class="pl-head" style="margin:0 0 14px">${collage(tracks)}<div class="pl-meta"><small class="mut">Borrador de playlist</small>
-    <input class="pl-name" id="draftName" value="${esc(name)}"><span class="mut" id="draftCount"></span>
-    <div class="actions left"><button class="btn primary" id="draftSave">${icon('plus')}Guardar en mis playlists</button><button class="btn" id="draftPlay">${icon('play')}Reproducir</button><button class="btn" id="draftSpotify">Guardar y pasar a Spotify</button><button class="btn ghost" id="draftCopy">Copiar lista</button></div>
-    <p class="hint">Quita o cambia canciones antes de guardarla. ${icon('known')} = ya la conozco, ${icon('swap')} = otra opción.</p></div></div><div class="tracks" id="draftRows"></div>`;
+  box.className = 'draft';
+  box.innerHTML = `<div class="pl-head">${collage(tracks)}<div class="pl-meta"><small class="mut">Borrador de playlist</small>
+    <input class="pl-name" id="draftName" value="${esc(name)}"><div class="draft-sum" id="draftCount"></div>
+    <div class="actions left"><button class="btn primary" id="draftSave">${icon('plus')}Guardar en mis playlists</button><button class="btn" id="draftPlay">${icon('play')}Reproducir</button><button class="btn" id="draftMore">${icon('plus')}10 más</button><button class="btn ghost" id="draftOrder">${icon('swap')}Reordenar</button><button class="btn" id="draftSpotify">Guardar y pasar a Spotify</button><button class="btn ghost" id="draftCopy">Copiar lista</button></div>
+    <p class="hint">Quita o cambia canciones antes de guardarla. ${icon('known')} = ya la conozco, ${icon('swap')} = otra opción. Nunca van dos seguidas del mismo artista.</p></div></div><div class="tracks" id="draftRows"></div>`;
   $('#results').appendChild(box);
   $('#draftSpotify').hidden = !$('#spPanel') && !Spotify.clientId();
   const draw = () => {
-    $('#draftCount').textContent = `${tracks.length} canciones`;
+    $('#draftCount').innerHTML = draftSummary(tracks);
     $('#draftRows').innerHTML = '';
     tracks.forEach((t, i) => $('#draftRows').appendChild(trackRow(t, i, tracks, [
       { a: 'known', t: 'Ya la conozco', fn: async () => { addArtist(t.artist, { id: t.artistId }); markKnownTrack(t.artist, t.title); persist(); await swapIn(i); } },
       { a: 'swap', t: 'Otra opción', fn: () => swapIn(i) },
+      { a: 'orbit', t: 'Añadir artista a la constelación', fn: () => addSeed('artist', t.artist) },
       { a: 'x', t: 'Quitar', fn: () => { tracks.splice(i, 1); draw(); } },
     ])));
     syncPlaying();
@@ -304,7 +390,38 @@ export function renderDraft(tracks, prompt) {
   $('#draftSave').onclick = () => { const p = createPlaylist($('#draftName').value || name); addToPlaylist(p, tracks); toast(`Playlist «${p.name}» guardada`); location.hash = '#playlist/' + p.id; };
   $('#draftPlay').onclick = () => tracks[0] && playTrack(tracks[0], tracks);
   $('#draftCopy').onclick = () => copyList(tracks, $('#draftCopy'));
+  $('#draftOrder').onclick = () => { const o = orderPlaylist(shuffle(tracks)); tracks.splice(0, tracks.length, ...o); draw(); };
+  $('#draftMore').onclick = async () => {
+    const b = $('#draftMore'), s = S.session; b.disabled = true; b.textContent = 'Buscando…';
+    const more = (await nextItems(s, 10)).map(toTrack);
+    if (s !== S.session) return;
+    b.disabled = false; b.innerHTML = `${icon('plus')}10 más`;
+    if (!more.length) return toast('Ya no encontré más con ese prompt');
+    tracks.push(...more); const o = orderPlaylist(tracks); tracks.splice(0, tracks.length, ...o); draw(); toast(`Agregué ${more.length} canciones`);
+  };
   $('#draftSpotify').onclick = () => { const p = createPlaylist($('#draftName').value || name); addToPlaylist(p, tracks); location.hash = '#playlist/' + p.id; sendToSpotify(p); };
+}
+
+/* constellation: artists and genres you pin (from cards, drafts or the map) and combine into one search or playlist */
+export function addSeed(t, name) {
+  const list = db.prefs.seeds || (db.prefs.seeds = []);
+  if (list.some(x => x.t === t && K(x.name) === K(name))) { toast(`${name} ya está en tu constelación`); return; }
+  list.push({ t, name }); if (list.length > 8) list.shift();
+  persist(); renderSeeds(); toast(`${name} quedó en tu constelación`);
+}
+export function renderSeeds() {
+  const list = db.prefs.seeds || [], box = $('#seeds');
+  box.hidden = !list.length;
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="seeds-h">${icon('orbit')}<b>Tu constelación</b><span class="mut">se combina con lo que escribas</span></div>
+    <div class="seeds-list">${list.map((x, i) => `<span class="chip ${x.t === 'genre' ? 'g' : ''}">${esc(x.name)}<button type="button" class="rm" data-i="${i}" title="Quitar">${icon('x')}</button></span>`).join('')}</div>
+    <div class="actions left"><button type="button" class="btn primary sm" data-sp="playlist">${icon('list')}Playlist con esto</button><button type="button" class="btn sm" data-sp="track">Canciones</button><button type="button" class="btn sm" data-sp="artist">Artistas</button><button type="button" class="btn ghost sm" data-clear>Vaciar</button></div>`;
+  box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { list.splice(+b.dataset.i, 1); persist(); renderSeeds(); });
+  box.querySelector('[data-clear]').onclick = () => { db.prefs.seeds = []; persist(); renderSeeds(); };
+  box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => {
+    const r = document.querySelector(`input[name=format][value=${b.dataset.sp}]`); if (r) { r.checked = true; renderExamples(); }
+    location.hash = '#descubrir'; discover();
+  });
 }
 
 $('#form').onsubmit = e => { e.preventDefault(); discover(); };
@@ -802,7 +919,7 @@ export const qp = new URLSearchParams(location.search);
 if (qp.get('n')) nov.value = qp.get('n');
 if (qp.get('f')) { const r = document.querySelector(`input[name=format][value="${qp.get('f')}"]`); if (r) r.checked = true; }
 $('#useTaste').checked = db.prefs.useTaste !== false;
-novLabel(); persist(); renderAll(); syncPlaying(); renderExamples();
+novLabel(); persist(); renderAll(); syncPlaying(); renderExamples(); renderSeeds();
 if (qp.get('q') && (location.hash === '' || location.hash === '#descubrir')) { $('#prompt').value = qp.get('q'); discover(); }
 Spotify.handleRedirect().then(pid => {
   if (pid === null) return;

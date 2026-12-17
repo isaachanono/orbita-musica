@@ -53,18 +53,26 @@ flowchart LR
 `session.js` no importa `ui.js`: la UI registra sus callbacks en `hooks` para evitar el ciclo. Tests: `npm test` (Vitest; `test/load.js` carga los scripts clásicos en un `node:vm`).
 
 ## Flujo de una búsqueda
-1. **Intención** (`parseIntent`): mood/actividad, géneros (diccionario + ~6,300 géneros de Every Noise), artistas semilla (`como X`), canciones nuevas de un artista (`más de X`, `de mis artistas`), `desde mis shazams`, formato, época y región.
-2. **Escenas** (`pickScenes`): géneros del prompt, géneros de tu perfil cuando no escribes nada y, si subes “qué tan nuevo”, géneros vecinos según Every Noise.
-3. **Candidatos**, en paralelo:
-   - Deezer: playlists por escena y artistas relacionados, a 1 y 2 pasos.
-   - Every Noise: artistas de la escena, más profundos en la lista cuanto más nuevo pidas.
+1. **Intención** (`parseIntent`): mood/actividad (cada una con su término de búsqueda, etiquetas y rango de bpm), géneros (diccionario + ~6,300 géneros de Every Noise), artistas semilla (`como X, Y y Z`), canciones de artistas (`canciones de X, Y y Z`, `más de X`, `de mis artistas`), nombres tras `con`/`with` (se verifican en Deezer: `resolveMaybe`), negaciones (`sin reggaeton`, `que no sea lofi`, `sin Bad Bunny` → `avoid`), `sin letra`/instrumental, voz femenina, `menos conocido`/`clásicos` (ajustan la novedad), `sin repetir artistas`, `desde mis shazams`, formato, época y región. `más de X` solo es búsqueda profunda; con mood, género u otros nombres pasa a **mezcla** (`mix`): canciones de los nombrados + artistas nuevos que encajan.
+2. **Escenas** (`pickScenes`): géneros del prompt, géneros de tu perfil cuando no escribes nada y, si subes «qué tan diferente», vecinos según Every Noise. Nunca incluye un género evitado. Las escenas de un mood llevan la actividad (`ctx`: «running», «late night») para buscar playlists hechas para eso.
+3. **Candidatos**, en paralelo (cada uno marca su fuente en `src`):
+   - Deezer: playlists por escena (`<escena> <actividad> <instrumental/voz> <región/época>`, quitando calificadores si no hay resultados) y artistas relacionados de hasta 4 semillas, a 1 y 2 pasos.
+   - **Radio ListenBrainz** (`lbRadio`, `radioPrompts`): grabaciones reales para `tag:(género)`, `tag:(etiquetas del mood)::or` y `artist:(semilla)`; modo easy/medium/hard según la novedad.
+   - **MusicBrainz por región** (`MB.tagArtists`): artistas con la etiqueta del género y del país pedido (`rock` + `MX`), lo único que garantiza «de allá».
+   - Every Noise: artistas de la escena, más profundos en la lista cuanto más diferente pidas.
    - ListenBrainz y Last.fm: artistas afines a tus semillas.
    - Perfil: tus artistas o tus Shazams.
-   - Deep cuts: canciones de álbumes de un artista que no tienes registradas.
-4. **Filtro y ranking** (`rank`): descarta lo que ya conoces (artistas, canciones e IDs), puntúa por popularidad según la novedad pedida y penaliza las escenas repetidas.
-5. **Cola** (`nextItems`): entrega 9 resultados (25 en formato playlist) y rellena para que cada ♡ / ✓ / ↻ reemplace la tarjeta en su lugar.
+   - Deep cuts: canciones de álbumes de los artistas nombrados que no tienes registradas.
+4. **Filtro y ranking** (`rank`): descarta lo que ya conoces y lo evitado (artistas nombrados + los más conocidos del género evitado según Every Noise), puntúa por popularidad según la novedad, **suma por consenso** (el mismo artista sugerido por varias fuentes independientes sube; la tarjeta muestra «Coinciden N fuentes»), sube a los artistas nombrados en una mezcla y a los de MusicBrainz cuando hay región, y penaliza las escenas repetidas.
+5. **Cola** (`nextItems`): entrega 9 resultados (25 en formato playlist) con **tope por artista** (`artistCap`: 1 por artista descubierto; reparto parejo entre los nombrados, o 2–3 cada uno en una mezcla). Si la actividad tiene tempo, lee el bpm de Deezer y descarta lo que no encaja (acepta medio tiempo y doble tiempo). La playlist se ordena con `orderPlaylist`: nunca dos seguidas del mismo artista y alternando fuentes.
 6. **Enriquecimiento** (`enrichTiles`): MusicBrainz agrega a cada artista géneros, país y año, con un límite de 1 petición por segundo y caché de 30 días.
 7. **Salida**: playlists locales, exportar a Spotify o copiar a TuneMyMusic / Soundiiz.
+
+## Editar y afinar una búsqueda
+- **Entendí**: cada parte de la lectura es un chip con ×; quitarla vuelve a buscar con el resto sin reinterpretar el texto (`dropFromIntent` → `run`). Quitar una escena la evita.
+- **Ajustar**: más conocido / más diferente (±30 de novedad), más energía / más calma (cambia el mood), más como lo que guardé (los ♡ de esta búsqueda pasan a semillas).
+- **Constelación** (`db.prefs.seeds`): artistas y géneros que fijas desde las tarjetas, el borrador o el mapa (`＋ Constelación`); se combinan con lo que escribas para una búsqueda o una playlist.
+- **Borrador de playlist**: resumen de artistas y fuentes, «10 más» y «Reordenar».
 
 ## Importar playlists grandes
 Las páginas públicas (embed de Spotify, playlist de YouTube, Apple Music) solo muestran ~100 canciones; el importador lo detecta (`truncated`) y avisa. Para leer completas:
@@ -92,6 +100,7 @@ Cuando `config.js → apiBase` tiene la URL del Worker, **todas** las llamadas a
 | `GET /read?url=` | `r.jina.ai` (solo hosts permitidos) | Every Noise 7 días · playlists 30 min |
 | `GET /mb/<path>` | MusicBrainz WS/2 con User-Agent `Orbita/1.0 ( repo )` | 30 días |
 | `GET /lb/similar-artists?…` | ListenBrainz labs | 7 días |
+| `GET /lb/radio?prompt=…&mode=…` | ListenBrainz Radio | 1 día |
 | `GET /lastfm?method=…` | Last.fm con el secret `LASTFM_KEY` (métodos permitidos) | 1 día |
 | `GET /health` | — | — |
 

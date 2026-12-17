@@ -3,6 +3,7 @@
 //   GET /read?url=<page>        public page → markdown via r.jina.ai (playlists 30 min, Every Noise 7 days)
 //   GET /mb/<path>              MusicBrainz WS/2 with an identifiable User-Agent, cached 30 days
 //   GET /lb/similar-artists?…   ListenBrainz labs similar artists, cached 7 days
+//   GET /lb/radio?prompt=…&mode=…  ListenBrainz Radio (tag/artist prompts → recordings), cached 1 day
 //   GET /lastfm?method=…        Last.fm with the LASTFM_KEY secret (allow-listed methods), cached 1 day
 //   GET|PUT|DELETE /sync/<id>  optional encrypted profile sync (KV binding PROFILES); id = SHA-256 of the user's code
 //   GET /health
@@ -72,6 +73,10 @@ export default {
       } else if (url.pathname === '/lb/similar-artists') {
         upstream = await upstreamFetch('https://labs.api.listenbrainz.org/similar-artists/json' + url.search, { headers: { 'User-Agent': UA } });
         ttl = TTL.lb;
+      } else if (url.pathname === '/lb/radio') {
+        const q = new URLSearchParams({ prompt: (url.searchParams.get('prompt') || '').slice(0, 300), mode: ['easy', 'medium', 'hard'].includes(url.searchParams.get('mode')) ? url.searchParams.get('mode') : 'medium' });
+        upstream = await upstreamFetch('https://api.listenbrainz.org/1/explore/lb-radio?' + q, { headers: { 'User-Agent': UA } });
+        ttl = DAY;
       } else if (url.pathname === '/lastfm') {
         if (!env.LASTFM_KEY) return json({ error: 'LASTFM_KEY not configured' }, 501);
         const method = (url.searchParams.get('method') || '').toLowerCase();
