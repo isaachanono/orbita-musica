@@ -2,6 +2,7 @@ import './globals.js';
 import { playTrack, sameTrack, syncPlaying } from './player.js';
 import { newSession, nextItems, pureDeep, resolveMaybe, toTrack } from './ranking.js';
 import { DB_KEY, S, addArtist, applyProfile, db, hooks, markKnownTrack, persist, retired, shazamArtists, tasteList } from './session.js';
+import { coverflow, cubeSvg } from './motion.js';
 import { $, $$, K, TK, cssUrl, esc, flag, icon, links, safeHref, shuffle, sleep, status, toast, uid } from './util.js';
 
 Object.assign(hooks, { refreshCounts, removeSource, renderAll });
@@ -320,6 +321,7 @@ export async function discover() {
 export async function run(intent, { prompt = '', useTaste = false, novelty = +$('#novelty').value } = {}) {
   const chosen = document.querySelector('input[name=format]:checked').value;
   let fmt = chosen === 'auto' ? (intent.format || 'track') : chosen;
+  $('#status').classList.add('busy'); $('#status').style.setProperty('--cube', `url("data:image/svg+xml,${encodeURIComponent(cubeSvg(22).replace('<svg', '<svg xmlns=\'http://www.w3.org/2000/svg\''))}")`);
   Telemetry.ev('buscar'); $('#go').disabled = true; $('#actions').hidden = true; $('#legend').hidden = true; $('#intent').hidden = true; $('#refine').hidden = true;
   const want = fmt === 'playlist' ? 25 : 9;
   fmt === 'playlist' ? ($('#results').innerHTML = '') : skeleton(9);
@@ -348,7 +350,7 @@ export async function run(intent, { prompt = '', useTaste = false, novelty = +$(
     syncPlaying(); enrichTiles();
   } catch (e) {
     console.error(e); $('#results').innerHTML = ''; status('#status', 'Algo falló consultando el catálogo (' + e.message + '). Intenta de nuevo.');
-  } finally { if (s === S.session) { $('#go').disabled = false; renderExamples(); } }
+  } finally { if (s === S.session) { $('#go').disabled = false; $('#status').classList.remove('busy'); renderExamples(); } }
 }
 
 /* playlist format: an editable draft you can save */
@@ -487,6 +489,9 @@ export function renderSide() {
   $('#sidePlaylists').innerHTML = db.playlists.map(p => { const c = p.tracks.find(t => t.cover)?.cover; return `<a href="#playlist/${esc(p.id)}" data-nav="playlist/${esc(p.id)}"><span class="pl-mini" style="${c ? `background-image:url('${cssUrl(c)}')` : ''}"></span>${esc(p.name)}</a>`; }).join('') || '<span class="hint" style="padding:0 10px">Aún no tienes playlists</span>';
 }
 export function renderPlaylists() {
+  const flow = $('#plFlow'), withCovers = db.playlists.filter(p => p.tracks.some(t => t.cover));
+  flow.hidden = withCovers.length < 3;
+  if (!flow.hidden) coverflow(flow, withCovers.map(p => ({ cover: p.tracks.find(t => t.coverBig || t.cover)?.coverBig || p.tracks.find(t => t.cover).cover, title: p.name, sub: `${p.tracks.length} canciones`, id: p.id })), it => { location.hash = '#playlist/' + it.id; });
   $('#plGrid').innerHTML = db.playlists.map(p => `<div class="ptile" data-id="${esc(p.id)}">${collage(p.tracks)}<div class="meta"><b>${esc(p.name)}</b><span class="t-sub">${p.tracks.length} canciones</span></div></div>`).join('') || '<p class="empty">Crea una playlist o guarda una desde Descubrir.</p>';
   $$('#plGrid .ptile').forEach(el => el.onclick = () => location.hash = '#playlist/' + el.dataset.id);
 }
@@ -569,7 +574,16 @@ export const newPl = () => { const name = prompt('Nombre de la playlist', 'Nueva
 $('#newPl').onclick = newPl; $('#newPl2').onclick = newPl;
 
 /* ---------- saved ---------- */
+// Library carousel: the albums behind your saved songs, newest first. Picking one plays its songs from your saved list.
+export function renderSavedFlow() {
+  const flow = $('#savedFlow'), albums = new Map();
+  for (const t of db.liked) { const k = t.albumId || K(t.artist + ' ' + (t.album || t.title)); if (!albums.has(k)) albums.set(k, { cover: t.coverBig || t.cover, title: t.album || t.title, sub: t.artist, tracks: [] }); albums.get(k).tracks.push(t); }
+  const items = [...albums.values()].slice(0, 40);
+  flow.hidden = items.length < 3; if (flow.hidden) return;
+  coverflow(flow, items, it => playTrack(it.tracks[0], it.tracks));
+}
 export function renderSaved() {
+  renderSavedFlow();
   const box = $('#savedList'); box.innerHTML = '';
   if (!db.liked.length) { box.innerHTML = '<p class="empty">Aún no guardas nada. Toca ♡ en Descubrir.</p>'; return; }
   db.liked.forEach((t, i) => box.appendChild(trackRow(t, i, db.liked, [

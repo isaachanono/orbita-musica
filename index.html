@@ -70,6 +70,24 @@
   <div class="p-side" id="pSide"></div>
 </header>
 
+<dialog id="jukebox" class="dlg jukebox" aria-label="Rocola">
+  <button class="icon-btn x" data-jbx title="Cerrar"><svg><use href="#i-x"/></svg></button>
+  <div class="jb-deck">
+    <div class="jb-plinth">
+      <div class="vinyl"><div class="grooves"></div><div class="label" id="jbLabel"></div><i class="spindle"></i></div>
+      <div class="arm"><i class="pivot"></i><i class="rod"></i><i class="head"></i></div>
+    </div>
+    <div class="jb-info">
+      <small class="mut">Sonando en la rocola</small>
+      <h3 id="jbTitle"></h3><div id="jbArtist" class="jb-artist"></div><div id="jbWhy" class="why"></div>
+      <div class="jb-bar"><i id="jbProg"></i></div>
+      <div class="actions left"><button class="btn primary" id="jbPlay" type="button"><svg class="ic-play"><use href="#i-play"/></svg><svg class="ic-pause"><use href="#i-pause"/></svg><span class="t-play">Reproducir</span><span class="t-pause">Pausa</span></button><button class="btn" id="jbNext" type="button"><svg><use href="#i-next"/></svg>Siguiente</button></div>
+    </div>
+  </div>
+  <h4>Después en la rocola</h4>
+  <div class="jb-rack" id="jbRack"></div>
+</dialog>
+
 <main id="main">
   <!-- DESCUBRIR -->
   <section class="view" data-view="descubrir">
@@ -197,6 +215,7 @@
     <h1 class="big">Guardados</h1>
     <p class="lede">Toda la música que descubriste y quisiste guardar.</p>
     <div class="actions left"><button class="btn primary" id="savedPlayAll" type="button">Reproducir</button><button class="btn" id="savedToPl" type="button">Crear playlist con mis guardados</button></div>
+    <div id="savedFlow" hidden></div>
     <div id="savedList" class="tracks"></div>
   </section>
 
@@ -236,6 +255,7 @@
   <section class="view" data-view="playlists" hidden>
     <h1 class="big">Playlists</h1>
     <div class="actions left"><button class="btn primary" id="newPl2" type="button">Nueva playlist</button></div>
+    <div id="plFlow" hidden></div>
     <div id="plGrid" class="grid pl"></div>
   </section>
 
