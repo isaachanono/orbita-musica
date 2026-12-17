@@ -1,4 +1,4 @@
-// Motion layer: scroll reveals, the thread that ties Descubrir together, the cover carousel and the jukebox.
+// Motion layer: scroll reveals, the cover carousel, the jukebox and the turntable on Descubrir.
 // Everything here is decoration on top of the app: it reads the DOM and S, never changes data.
 import { S } from './session.js';
 import { playTrack } from './player.js';
@@ -27,39 +27,8 @@ addEventListener('hashchange', () => requestAnimationFrame(() => { $$('.view:not
 const onScroll = () => document.documentElement.style.setProperty('--sy', Math.min(1, scrollY / 600).toFixed(3));
 addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
-/* ---------- 2. the thread: an orange line that runs down Descubrir, from the prompt to what it understood to the results,
-   with a small cube at each stop. It draws itself as you scroll. ---------- */
-const NS = 'http://www.w3.org/2000/svg';
+/* ---------- 2. the little cube the search status tumbles ---------- */
 export const cubeSvg = (s = 18) => `<svg class="cube" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><path d="M12 2 21 7 12 12 3 7z" class="ct"/><path d="M3 7 12 12v10L3 17z" class="cl"/><path d="M21 7 12 12v10l9-5z" class="cr"/></svg>`;
-function thread() {
-  const view = $('[data-view=descubrir]'); if (!view || view.hidden) return;
-  let svg = $('#thread');
-  if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.id = 'thread'; svg.setAttribute('aria-hidden', 'true'); svg.innerHTML = '<path class="th-bg"/><path class="th-line"/><g class="th-knots"></g>'; view.prepend(svg); }
-  const vr = view.getBoundingClientRect(), stops = ['#form', '#intent:not([hidden])', '#results > *:first-child', '#actions:not([hidden]), #results > *:last-child'].map(s => $(s)).filter(Boolean);
-  if (stops.length < 2) { svg.style.display = 'none'; return; }
-  svg.style.display = '';
-  const h = Math.max(...stops.map(el => el.getBoundingClientRect().bottom - vr.top)) + 40, w = 60;
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.style.height = h + 'px';
-  const pts = stops.map((el, i) => ({ x: i % 2 ? 44 : 16, y: el.getBoundingClientRect().top - vr.top + 22 }));
-  let d = `M 30 0 C 30 ${pts[0].y / 2}, ${pts[0].x} ${pts[0].y / 2}, ${pts[0].x} ${pts[0].y}`;
-  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], m = (a.y + b.y) / 2; d += ` C ${a.x} ${m}, ${b.x} ${m}, ${b.x} ${b.y}`; }
-  d += ` C ${pts.at(-1).x} ${h - 10}, 30 ${h - 20}, 30 ${h}`;
-  svg.querySelectorAll('path').forEach(p => p.setAttribute('d', d));
-  const line = svg.querySelector('.th-line'), len = line.getTotalLength();
-  line.style.strokeDasharray = len; svg.dataset.len = len;
-  svg.querySelector('.th-knots').innerHTML = pts.map(p => `<g transform="translate(${p.x - 9} ${p.y - 9})" class="knot">${cubeSvg(18).replace('<svg', '<svg x="0" y="0"')}</g>`).join('');
-  drawThread();
-}
-function drawThread() {
-  const svg = $('#thread'); if (!svg || svg.style.display === 'none') return;
-  const r = svg.getBoundingClientRect(), len = +svg.dataset.len || 0;
-  const p = calm() ? 1 : Math.max(0, Math.min(1, (innerHeight * 0.85 - r.top) / r.height));
-  svg.querySelector('.th-line').style.strokeDashoffset = (len * (1 - p)).toFixed(1);
-  svg.querySelectorAll('.knot').forEach(k => k.classList.toggle('lit', k.getBoundingClientRect().top < innerHeight * 0.85));
-}
-let tT; const reThread = () => { clearTimeout(tT); tT = setTimeout(thread, 120); };
-addEventListener('scroll', drawThread, { passive: true }); addEventListener('resize', reThread); addEventListener('hashchange', reThread);
-new MutationObserver(reThread).observe($('[data-view=descubrir]'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
 /* ---------- 3. cover carousel: albums of your library in a curved, draggable row ---------- */
 export function coverflow(box, items, onPick) {
@@ -119,4 +88,20 @@ if (jb) {
   $('#player').addEventListener('timeupdate', () => { const p = $('#player'); if (jb.open && p.duration) $('#jbProg').style.width = (p.currentTime / p.duration * 100) + '%'; });
 }
 
-export function refreshMotion() { reThread(); }
+/* ---------- 5. the turntable on Descubrir: shows what's playing, or waits for a song ---------- */
+export function renderDeck() {
+  const deck = $('#deck'); if (!deck) return;
+  const t = S.now;
+  deck.classList.toggle('has-track', !!t);
+  $('#deckLabel').style.backgroundImage = t && (t.coverBig || t.cover) ? `url('${cssUrl(t.coverBig || t.cover)}')` : '';
+  $('#deckKick').textContent = t ? 'Sonando ahora' : 'Aquí gira lo que suena';
+  $('#deckTitle').textContent = t ? t.title : 'Todavía nada';
+  $('#deckArtist').textContent = t ? t.artist : 'Dale play a cualquier recomendación.';
+  $('#deckWhy').textContent = t?.why || '';
+  $('#deckWhy').hidden = !t?.why;
+}
+if ($('#deck')) {
+  $('#player').addEventListener('play', renderDeck);
+  $('#deckSpin').onclick = () => S.now ? openJukebox() : $('#prompt').focus();
+  renderDeck();
+}
