@@ -91,24 +91,42 @@
 <main id="main">
   <!-- DESCUBRIR -->
   <section class="view" data-view="descubrir">
-    <h1 class="big">Descubrir</h1>
-    <p class="lede">Dime qué tienes ganas de escuchar: un mood, una actividad o un artista. Descubre música fuera de lo habitual, incluso de artistas que ya conoces.</p>
-    <form id="form" class="prompt" autocomplete="off">
-      <textarea id="prompt" rows="2" placeholder="ej. algo melancólico con groove para manejar de noche, parecido a Khruangbin"></textarea>
-      <div class="examples" id="examples"></div>
-      <div class="controls">
-        <div class="seg" role="radiogroup" aria-label="Formato">
-          <label><input type="radio" name="format" value="auto" checked><span>Auto</span></label>
-          <label><input type="radio" name="format" value="track"><span>Canciones</span></label>
-          <label><input type="radio" name="format" value="artist"><span>Artistas</span></label>
-          <label><input type="radio" name="format" value="album"><span>Álbumes</span></label>
-          <label><input type="radio" name="format" value="playlist"><span>Playlist</span></label>
+    <div class="hero">
+      <div class="hero-main">
+        <h1 class="big">Música que <em>todavía</em> no conoces, a partir de lo que te gusta</h1>
+        <p class="lede">Escribe un mood, una actividad o un artista. Órbita te recomienda canciones, artistas y álbumes fuera del algoritmo, incluso de artistas que ya conoces. Sin cuenta.</p>
+        <form id="form" class="prompt" autocomplete="off">
+          <textarea id="prompt" rows="2" aria-label="Qué tienes ganas de escuchar" placeholder="ej. algo melancólico con groove para manejar de noche, parecido a Khruangbin"></textarea>
+          <div class="controls">
+            <div class="seg" role="radiogroup" aria-label="Formato">
+              <label><input type="radio" name="format" value="auto" checked><span>Auto</span></label>
+              <label><input type="radio" name="format" value="track"><span>Canciones</span></label>
+              <label><input type="radio" name="format" value="artist"><span>Artistas</span></label>
+              <label><input type="radio" name="format" value="album"><span>Álbumes</span></label>
+              <label><input type="radio" name="format" value="playlist"><span>Playlist</span></label>
+            </div>
+            <button type="submit" id="go" class="btn primary">Descubrir</button>
+          </div>
+        </form>
+        <div class="prompt-meta">
+          <label class="novelty"><span>Qué tan diferente</span><input type="range" id="novelty" min="0" max="100" value="70"><b id="noveltyLabel">Lejos</b></label>
+          <label class="switch" title="Usa los artistas de tus playlists importadas y tus guardados"><input type="checkbox" id="useTaste"><i></i><span>Usar mis gustos <small id="tasteCount"></small></span></label>
         </div>
-        <label class="novelty"><span>Qué tan diferente</span><input type="range" id="novelty" min="0" max="100" value="70"><b id="noveltyLabel">Lejos</b></label>
-        <label class="switch" title="Usa los artistas de tus playlists importadas y tus guardados"><input type="checkbox" id="useTaste"><i></i><span>Usar mis gustos <small id="tasteCount"></small></span></label>
-        <button type="submit" id="go" class="btn primary">Descubrir</button>
+        <div class="examples" id="examples"></div>
       </div>
-    </form>
+      <aside class="deck" id="deck" aria-label="Lo que suena">
+        <button type="button" class="deck-plinth" id="deckSpin" title="Abrir la rocola">
+          <span class="vinyl"><span class="grooves"></span><span class="label" id="deckLabel"></span><span class="spindle"></span></span>
+          <span class="arm"><span class="pivot"></span><span class="rod"></span><span class="head"></span></span>
+        </button>
+        <div class="deck-card" aria-live="polite">
+          <small id="deckKick">Aquí gira lo que suena</small>
+          <b id="deckTitle">Todavía nada</b>
+          <span id="deckArtist">Dale play a cualquier recomendación.</span>
+          <p id="deckWhy" hidden></p>
+        </div>
+      </aside>
+    </div>
     <div id="seeds" class="seeds" hidden></div>
     <div id="intent" class="intent" hidden></div>
     <div id="refine" class="intent refine" hidden></div>
