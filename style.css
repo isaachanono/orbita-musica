@@ -432,3 +432,43 @@ button.chip em{font-style:normal;opacity:.7;font-size:11px}
 .sync-box{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 .sync-box h4{margin:0 0 4px}
 .sync-code{font-size:15px;letter-spacing:.06em;padding:6px 10px;border-radius:10px;background:var(--acc-soft);user-select:all}
+
+/* intent you can edit, refine row, agreement badge */
+.intent .lbl{font:600 12px var(--head);text-transform:uppercase;letter-spacing:.6px;color:var(--mut);margin-right:2px}
+.intent .chip .rm{opacity:.55;margin-left:1px}
+.intent .chip:hover .rm{opacity:1}
+.intent .chip .rm:hover{color:var(--txt)}
+.chip.no{background:transparent;border-style:dashed;color:var(--mut)}
+.chip.fmt{background:var(--txt);color:var(--bg);border-color:transparent;font-weight:600}
+.intent .miss{flex-basis:100%;font-size:12.5px;color:var(--mut)}
+.refine{margin-top:10px}
+.chip.btn-chip{cursor:pointer;background:transparent;font:500 13px "DM Sans",system-ui,sans-serif}
+.chip.btn-chip:hover{border-color:var(--acc);color:var(--acc)}
+.agree{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font:600 11px var(--head);color:var(--acc);background:var(--acc-soft);border-radius:6px;padding:2px 7px}
+.agree svg{width:11px;height:11px}
+
+/* constellation of seeds */
+.seeds{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border:1px dashed var(--line);border-radius:16px;padding:10px 14px;margin:16px 0 0;background:var(--fill)}
+.seeds-h{display:flex;align-items:center;gap:8px;font:600 14px var(--head)}
+.seeds-h svg{color:var(--acc)}
+.seeds-h .mut{font:400 12.5px "DM Sans",system-ui,sans-serif}
+.seeds-list{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 260px}
+.seeds .actions{margin:0;gap:6px}
+.draft .pl-name{font-size:30px;text-overflow:ellipsis;max-width:100%}
+
+/* playlist draft */
+.draft{grid-column:1/-1}
+.draft .pl-head{margin:0 0 14px}
+.draft-sum{color:var(--mut);font-size:13.5px;margin:2px 0 4px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.draft-sum b{color:var(--txt)}
+.draft-sum .mix{display:flex;flex-wrap:wrap;gap:5px;flex-basis:100%}
+.draft-sum .mix i{font-style:normal;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+@media (max-width:760px){
+  .seeds-h .mut{display:none}
+  .seeds-list{flex-wrap:nowrap;overflow-x:auto;flex-basis:100%;scrollbar-width:none}
+  .seeds-list .chip{white-space:nowrap}
+  .seeds .actions .btn{padding:6px 10px;font-size:12.5px}
+  .draft .pl-name{font-size:22px}
+  .draft .actions .btn{flex:1 1 calc(50% - 6px)}
+}
+.draft .pl-meta{flex:1 1 320px;min-width:0}

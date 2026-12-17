@@ -36,7 +36,17 @@ const MB = (() => {
     c[k] = { t: Date.now(), v }; save();
     return v;
   }
+  // Artists tagged with a genre and from a country ("rock" + MX): the region filter Deezer playlists can't do.
+  async function tagArtists(tag, cc, limit = 60) {
+    const k = 'tag:' + nk(tag) + ':' + cc, c = load();
+    if (c[k] && Date.now() - c[k].t < TTL) return c[k].v;
+    const q = [tag && `tag:"${String(tag).replace(/["\\]/g, '')}"`, cc && `country:${cc}`].filter(Boolean).join(' AND ');
+    const r = await get('/artist?query=' + encodeURIComponent(q) + '&limit=' + limit);
+    const v = (r.artists || []).filter(a => (a.score ?? 100) >= 50).map(a => a.name);
+    c[k] = { t: Date.now(), v }; save();
+    return v;
+  }
   // Cached result without a network call: undefined = never looked up, null = not found.
   const peek = name => { const c = load()[nk(name)]; return c ? c.v : undefined; };
-  return { artist, peek };
+  return { artist, peek, tagArtists };
 })();
